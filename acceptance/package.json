@@ -1,0 +1,12 @@
+{
+  "name": "yoriai-acceptance",
+  "private": true,
+  "type": "module",
+  "description": "ヨリアイの全試行で共通の受け入れテスト",
+  "scripts": {
+    "test": "node scripts/run.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0"
+  }
+}

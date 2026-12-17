@@ -1,0 +1,39 @@
+# 試行の作業ブランチが、判定の仕組み（acceptance/ と .github/）を変えていたら失敗させる。
+# pull_request_target なので、試行のブランチではなく main にあるこの設定で動く。
+# プルリクエストのコードは取り出さず、変更されたファイルの一覧だけを GitHub の API で見る。
+name: guard
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  protect-judging-files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail if a trial branch changes acceptance/ or .github/
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          case "$HEAD_REF" in
+            feature/setup/*|feature/acceptance/*)
+              echo "Branch $HEAD_REF is for the judging files; changes are allowed."
+              exit 0 ;;
+          esac
+          changed=$(gh api --paginate "repos/$REPO/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)' \
+            | grep -E '^(acceptance/|\.github/)' || true)
+          if [ -n "$changed" ]; then
+            echo "::error::Branch $HEAD_REF changes the judging files. Fix tests on a separate feature/acceptance/<topic> branch."
+            echo "$changed"
+            exit 1
+          fi
+          echo "No change to the judging files."
