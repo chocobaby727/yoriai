@@ -6,6 +6,7 @@ import { expect, test, type APIRequestContext, type APIResponse } from '@playwri
 
 const BOARD = '読書';
 const VALIDATION_ERROR = 'https://yoriai.example/problems/validation-error';
+const VALIDATION_ERROR_CODE = 'YBE-400-0001';
 
 function token(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -27,9 +28,10 @@ async function threadsOf(request: APIRequestContext, id: number): Promise<{ id: 
   return (await res.json()).threads;
 }
 
-/** 入力の誤り（RFC 9457、エラーコード validation-error）が返り、errors に pointer の要素があることを確かめる。 */
+/** 入力の誤り（エラーコード YBE-400-0001、RFC 9457）が返り、errors に pointer の要素があることを確かめる。 */
 async function expectValidationError(res: APIResponse, pointer: string) {
   expect(res.status()).toBe(400);
+  expect(res.headers()['yoriai-error-code'], 'ヘッダー Yoriai-Error-Code').toBe(VALIDATION_ERROR_CODE);
   expect(res.headers()['content-type'] ?? '').toMatch(/^application\/problem\+json/);
   const problem = await res.json();
   expect(problem.type).toBe(VALIDATION_ERROR);

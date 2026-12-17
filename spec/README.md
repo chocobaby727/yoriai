@@ -97,30 +97,39 @@ flowchart LR
 
 ### API の誤りの形
 
-API の誤りは、RFC 9457 の形の JSON で、`Content-Type: application/problem+json` を付けて返します。
+API の誤りは、RFC 9457 の形の JSON で、`Content-Type: application/problem+json` を付けて返します。あわせて、エラーコードをヘッダー `Yoriai-Error-Code` で返します。
+
+```http
+HTTP/1.1 400 Bad Request
+Content-Type: application/problem+json
+Yoriai-Error-Code: YBE-400-0001
+```
 
 | 項目 | 必須 | 内容 |
 | --- | :-: | --- |
-| `type` | ○ | 誤りの種類を表す URI。下の表のどれか。誤りの種類は、HTTP の状態コードではなく、この `type` で見分ける。 |
+| `type` | ○ | 誤りの種類を表す URI。下の表のとおり、エラーコードと1対1に対応する。 |
 | `title` | ○ | 誤りの種類の短い説明。下の表のとおり。 |
 | `status` | ○ | HTTP の状態コード。レスポンスの状態コードと同じ値にする。 |
 | `detail` | ○ | 今回の誤りの説明。日本語で、何をすれば直るかを書く。 |
 | `errors` | － | 入力の誤り（`validation-error`）のときだけ。項目ごとの誤りの一覧。 |
 
-誤りの種類（エラーコード）は次のとおりです。`type` の URI の最後の部分を、エラーコードと呼びます。
+誤りの種類は、HTTP の状態コードではなく、エラーコードで見分けます。エラーコードは `YBE-<HTTP の状態コード>-<4 桁の番号>` の形です（例：`YBE-400-0001`）。番号は状態コードごとに `0001` から順に付けます。
 
 | エラーコード | `type` | `status` | `title` | 使う場面 |
 | --- | --- | :-: | --- | --- |
-| `validation-error` | `https://yoriai.example/problems/validation-error` | 400 | 入力に誤りがあります | 入力項目が決まり（必須、文字数など）に合わない |
-| `malformed-request` | `https://yoriai.example/problems/malformed-request` | 400 | リクエストを読み取れません | リクエストの本文が JSON として読めない、または JSON のオブジェクトでない |
-| `not-found` | `https://yoriai.example/problems/not-found` | 404 | 見つかりません | 指定した板やスレッドがない |
+| `YBE-400-0001` | `https://yoriai.example/problems/validation-error` | 400 | 入力に誤りがあります | 入力項目が決まり（必須、文字数など）に合わない |
+| `YBE-400-0002` | `https://yoriai.example/problems/malformed-request` | 400 | リクエストを読み取れません | リクエストの本文が JSON として読めない、または JSON のオブジェクトでない |
+| `YBE-404-0001` | `https://yoriai.example/problems/not-found` | 404 | 見つかりません | 指定した板やスレッドがない |
+
+- エラーコードの状態コードの部分は、レスポンスの状態コードと同じにします。
+- 一度決めたエラーコードの意味は変えません。使わなくなった番号は、別の意味で使い直しません。
 
 - `type` の URI は、誤りの種類を見分けるための名前で、開いても説明のページはありません（RFC 9457 は開けない URI を認めています）。ドメインの `yoriai.example` は、例のために予約された名前です。
-- 表にない誤り（サーバーの中の誤りなど）は、`type` を `about:blank` にし、`title` には HTTP の状態コードの名前（例：`Internal Server Error`）を入れます。
+- 表にない誤り（サーバーの中の誤りなど）は、`type` を `about:blank` にし、`title` には HTTP の状態コードの名前（例：`Internal Server Error`）を入れます。エラーコードは、番号を `0000` にします（例：`YBE-500-0000`）。
 - `errors` の各要素は、`detail`（その項目の誤りの説明）と `pointer`（リクエストの JSON の中の場所。JSON Pointer を `#` で始まる形で書く。例：`#/title`）を持ちます。誤りのある項目はすべて入れます。
 - 後のフェーズで誤りの種類が増えたら、この表に足します。
 
-例：タイトルが空のとき（400）
+例：タイトルが空のとき（400、エラーコード `YBE-400-0001`）
 
 ```json
 {
