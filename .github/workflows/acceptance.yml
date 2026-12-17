@@ -24,11 +24,10 @@ jobs:
       - name: Show the repository's hash algorithm
         run: git rev-parse --show-object-format
 
+      # The tests only send HTTP requests, so no browser is installed.
       - name: Install the test tools
         working-directory: acceptance
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+        run: npm ci
 
       - name: Check that the tests run (blank app, every test should fail)
         working-directory: acceptance

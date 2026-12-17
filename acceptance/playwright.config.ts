@@ -9,6 +9,7 @@ if (!appDir) {
 const app = loadContract(appDir);
 const baseURL = `http://localhost:${app.port}`;
 
+// テストは HTTP のリクエストだけを送る（Playwright の request を使い、ブラウザは起動しない）。
 export default defineConfig({
   testDir: './tests',
   // どのテストも同じデータを使うので、1つずつ順に走らせる。
@@ -16,17 +17,13 @@ export default defineConfig({
   fullyParallel: false,
   retries: 0,
   timeout: 30_000,
-  expect: { timeout: 5_000 },
   reporter: [['list'], ['json', { outputFile: 'reports/last.json' }]],
-  use: {
-    baseURL,
-    actionTimeout: 10_000,
-    trace: 'retain-on-failure',
-  },
+  use: { baseURL },
   webServer: {
     command: app.start,
     cwd: app.dir,
-    url: baseURL,
+    // GET /boards が応答したら、起動したとみなす。
+    url: `${baseURL}/boards`,
     env: { PORT: String(app.port) },
     reuseExistingServer: false,
     timeout: 120_000,
