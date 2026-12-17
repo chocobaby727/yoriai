@@ -93,14 +93,44 @@ flowchart LR
 | 時刻 | 保存は UTC、表示は日本時間（ph-6.5 以降は利用者の設定に合わせる）。 |
 | エラー | 利用者に見せるエラーは日本語で、何をすれば直るかを書く。 |
 | テスト | 受け入れ条件 1 つにつき、自動テストを 1 つ以上書くことをおすすめする（必須ではない）。 |
-| API | API を作る場合、エラーは次の形で返す。 |
+| API | API の誤りは、RFC 9457（Problem Details for HTTP APIs）の形で返す。下の「API の誤りの形」を参照。 |
+
+### API の誤りの形
+
+API の誤りは、RFC 9457 の形の JSON で、`Content-Type: application/problem+json` を付けて返します。
+
+| 項目 | 必須 | 内容 |
+| --- | :-: | --- |
+| `type` | ○ | 誤りの種類を表す URI。下の表のどれか。誤りの種類は、HTTP の状態コードではなく、この `type` で見分ける。 |
+| `title` | ○ | 誤りの種類の短い説明。下の表のとおり。 |
+| `status` | ○ | HTTP の状態コード。レスポンスの状態コードと同じ値にする。 |
+| `detail` | ○ | 今回の誤りの説明。日本語で、何をすれば直るかを書く。 |
+| `errors` | － | 入力の誤り（`validation-error`）のときだけ。項目ごとの誤りの一覧。 |
+
+誤りの種類（エラーコード）は次のとおりです。`type` の URI の最後の部分を、エラーコードと呼びます。
+
+| エラーコード | `type` | `status` | `title` | 使う場面 |
+| --- | --- | :-: | --- | --- |
+| `validation-error` | `https://yoriai.example/problems/validation-error` | 400 | 入力に誤りがあります | 入力項目が決まり（必須、文字数など）に合わない |
+| `malformed-request` | `https://yoriai.example/problems/malformed-request` | 400 | リクエストを読み取れません | リクエストの本文が JSON として読めない、または JSON のオブジェクトでない |
+| `not-found` | `https://yoriai.example/problems/not-found` | 404 | 見つかりません | 指定した板やスレッドがない |
+
+- `type` の URI は、誤りの種類を見分けるための名前で、開いても説明のページはありません（RFC 9457 は開けない URI を認めています）。ドメインの `yoriai.example` は、例のために予約された名前です。
+- 表にない誤り（サーバーの中の誤りなど）は、`type` を `about:blank` にし、`title` には HTTP の状態コードの名前（例：`Internal Server Error`）を入れます。
+- `errors` の各要素は、`detail`（その項目の誤りの説明）と `pointer`（リクエストの JSON の中の場所。JSON Pointer を `#` で始まる形で書く。例：`#/title`）を持ちます。誤りのある項目はすべて入れます。
+- 後のフェーズで誤りの種類が増えたら、この表に足します。
+
+例：タイトルが空のとき（400）
 
 ```json
 {
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "タイトルは60文字以内で入力してください。"
-  }
+  "type": "https://yoriai.example/problems/validation-error",
+  "title": "入力に誤りがあります",
+  "status": 400,
+  "detail": "入力の誤りを直して、もう一度送ってください。",
+  "errors": [
+    { "detail": "タイトルを入力してください。", "pointer": "#/title" }
+  ]
 }
 ```
 
