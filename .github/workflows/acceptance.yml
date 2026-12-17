@@ -1,0 +1,51 @@
+# 共通の受け入れテストを、プルリクエストごとに走らせる。
+# 1. 実装のない fixtures/blank に走らせ、テストが実際に走ってすべて落ちることを確かめる。
+# 2. apps/ の各試行（acceptance.json があるフォルダ。_ で始まるものは除く）に走らせる。
+name: acceptance
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Show the repository's hash algorithm
+        run: git rev-parse --show-object-format
+
+      # The tests only send HTTP requests, so no browser is installed.
+      - name: Install the test tools
+        working-directory: acceptance
+        run: npm ci
+
+      - name: Check that the tests run (blank app, every test should fail)
+        working-directory: acceptance
+        run: npm test -- fixtures/blank --expect-all-fail
+
+      - name: Run the tests for each trial
+        working-directory: acceptance
+        run: |
+          shopt -s nullglob
+          status=0
+          found=0
+          for f in ../apps/*/acceptance.json; do
+            dir=$(dirname "$f")
+            case "$(basename "$dir")" in _*) continue ;; esac
+            found=1
+            echo "::group::$dir"
+            npm test -- "$dir" --setup || status=1
+            echo "::endgroup::"
+          done
+          if [ "$found" = 0 ]; then echo "No trial yet (apps/*/acceptance.json not found)"; fi
+          exit $status

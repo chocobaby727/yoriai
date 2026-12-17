@@ -1,0 +1,5 @@
+{
+  "start": "node server.mjs",
+  "port": 4999,
+  "reset": "true"
+}
